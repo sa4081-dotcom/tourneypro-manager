@@ -9,10 +9,12 @@ import confetti from 'canvas-confetti';
 import { Match, Team, TournamentSettings } from './types/tournament';
 import {
   clearAllTournamentData,
+  getInitialSettingsSync,
   getStoredMatches,
   getStoredSettings,
   getStoredTeams,
   saveMatchesToDB,
+  saveSettings,
   saveTeamsToDB,
 } from './utils/storage';
 import { Navbar, ActiveTab } from './components/Navigation/Navbar';
@@ -47,6 +49,7 @@ interface TournamentAppState {
   matches: Match[];
   setMatches: React.Dispatch<React.SetStateAction<Match[]>>;
   settings: TournamentSettings;
+  onSaveSettings: (updated: TournamentSettings) => Promise<void>;
   isLoaded: boolean;
   isAdmin: boolean;
   onLoginSuccess: () => void;
@@ -75,6 +78,7 @@ const TournamentShell: React.FC<TournamentShellProps> = ({ mode, state }) => {
     matches,
     setMatches,
     settings,
+    onSaveSettings,
     isAdmin,
     onLogout,
   } = state;
@@ -322,7 +326,16 @@ const TournamentShell: React.FC<TournamentShellProps> = ({ mode, state }) => {
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {effectiveIsAdmin && <AdminDashboardBar onClearAllData={handleClearAllData} />}
+        {effectiveIsAdmin && (
+          <AdminDashboardBar
+            settings={settings}
+            onSaveSettings={async (updated) => {
+              await onSaveSettings(updated);
+              showToast('تم حفظ اسم البطولة والموسم بنجاح!');
+            }}
+            onClearAllData={handleClearAllData}
+          />
+        )}
 
         {activeTab === 'standings' && (
           <StandingsAndScorers teams={teams} matches={matches} />
@@ -517,16 +530,33 @@ const AppRouterContent: React.FC<{ state: TournamentAppState }> = ({ state }) =>
 export default function App() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
-  const [settings, setSettings] = useState<TournamentSettings>({
-    name: 'بطولة كأس النخبة الرياضية',
-    season: '2025 / 2026',
-    stadiumDefault: 'الملعب الرئيسي',
-  });
+  const [settings, setSettings] = useState<TournamentSettings>(() => getInitialSettingsSync());
   const [isLoaded, setIsLoaded] = useState(false);
 
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     return sessionStorage.getItem('tm_is_admin') === 'true';
   });
+
+  useEffect(() => {
+    document.title = `${settings.name} - نظام إدارة البطولات الرياضية`;
+  }, [settings.name]);
+
+  useEffect(() => {
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key === 'tm_settings_cache' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed.name === 'string') {
+            setSettings(parsed);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
 
   useEffect(() => {
     async function loadData() {
@@ -547,6 +577,11 @@ export default function App() {
     }
     loadData();
   }, []);
+
+  const handleSaveSettings = async (updated: TournamentSettings) => {
+    setSettings(updated);
+    await saveSettings(updated);
+  };
 
   const handleLoginSuccess = () => {
     setIsAdmin(true);
@@ -571,6 +606,7 @@ export default function App() {
     matches,
     setMatches,
     settings,
+    onSaveSettings: handleSaveSettings,
     isLoaded,
     isAdmin,
     onLoginSuccess: handleLoginSuccess,

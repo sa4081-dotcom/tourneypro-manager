@@ -376,12 +376,63 @@ export async function saveMatchesToDB(matches: Match[]): Promise<void> {
   }
 }
 
+export function getInitialSettingsSync(): TournamentSettings {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const local = localStorage.getItem(LOCAL_SETTINGS_KEY);
+      if (local) {
+        const parsed = JSON.parse(local);
+        if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) {
+          return {
+            name: parsed.name,
+            season: typeof parsed.season === 'string' && parsed.season.trim() ? parsed.season : DEFAULT_SETTINGS.season,
+            stadiumDefault: parsed.stadiumDefault || DEFAULT_SETTINGS.stadiumDefault,
+          };
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_SETTINGS;
+}
+
 export async function getStoredSettings(): Promise<TournamentSettings> {
   try {
     const local = localStorage.getItem(LOCAL_SETTINGS_KEY);
     if (local) {
-      return JSON.parse(local);
+      const parsed = JSON.parse(local);
+      if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) {
+        return {
+          name: parsed.name,
+          season: typeof parsed.season === 'string' && parsed.season.trim() ? parsed.season : DEFAULT_SETTINGS.season,
+          stadiumDefault: parsed.stadiumDefault || DEFAULT_SETTINGS.stadiumDefault,
+        };
+      }
     }
+
+    const db = await openDB();
+    const tx = db.transaction(SETTINGS_STORE, 'readonly');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.get('main');
+
+    return new Promise((resolve) => {
+      request.onsuccess = () => {
+        const res = request.result;
+        if (res && typeof res.name === 'string' && res.name.trim()) {
+          const settingsObj: TournamentSettings = {
+            name: res.name,
+            season: typeof res.season === 'string' && res.season.trim() ? res.season : DEFAULT_SETTINGS.season,
+            stadiumDefault: res.stadiumDefault || DEFAULT_SETTINGS.stadiumDefault,
+          };
+          localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(settingsObj));
+          resolve(settingsObj);
+        } else {
+          resolve(DEFAULT_SETTINGS);
+        }
+      };
+      request.onerror = () => resolve(DEFAULT_SETTINGS);
+    });
   } catch {
     // ignore
   }
@@ -394,6 +445,10 @@ export async function saveSettings(settings: TournamentSettings): Promise<void> 
     const db = await openDB();
     const tx = db.transaction(SETTINGS_STORE, 'readwrite');
     tx.objectStore(SETTINGS_STORE).put({ id: 'main', ...settings });
+    return new Promise((resolve) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
   } catch {
     // ignore
   }

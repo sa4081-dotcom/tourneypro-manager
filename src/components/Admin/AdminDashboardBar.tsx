@@ -3,21 +3,55 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { Copy, Check, Link2, Trash2, AlertTriangle, Shield } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Copy, Check, Link2, Trash2, AlertTriangle, Shield, Trophy, Save } from 'lucide-react';
+import { TournamentSettings } from '../../types/tournament';
 
 interface AdminDashboardBarProps {
+  settings: TournamentSettings;
+  onSaveSettings: (updated: TournamentSettings) => Promise<void>;
   onClearAllData: () => Promise<void>;
 }
 
 export const AdminDashboardBar: React.FC<AdminDashboardBarProps> = ({
+  settings,
+  onSaveSettings,
   onClearAllData,
 }) => {
+  const [tournamentName, setTournamentName] = useState(settings.name);
+  const [season, setSeason] = useState(settings.season);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [savedSettingsBadge, setSavedSettingsBadge] = useState(false);
+
   const [copied, setCopied] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
 
+  useEffect(() => {
+    setTournamentName(settings.name);
+    setSeason(settings.season);
+  }, [settings.name, settings.season]);
+
   const viewerUrl = 'https://sa4081-dotcom.github.io/tourneypro-manager/#/view';
+
+  const handleSaveTournamentSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = tournamentName.trim() || 'بطولة كأس النخبة الرياضية';
+    const cleanSeason = season.trim() || '2025 / 2026';
+
+    setIsSavingSettings(true);
+    try {
+      await onSaveSettings({
+        ...settings,
+        name: cleanName,
+        season: cleanSeason,
+      });
+      setSavedSettingsBadge(true);
+      setTimeout(() => setSavedSettingsBadge(false), 3000);
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
 
   const copyToClipboardSafariSafe = async (text: string) => {
     try {
@@ -76,7 +110,7 @@ export const AdminDashboardBar: React.FC<AdminDashboardBarProps> = ({
   };
 
   return (
-    <div className="mb-6 bg-gradient-to-br from-slate-900 via-slate-800/95 to-emerald-950/50 border border-amber-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+    <div className="mb-6 bg-gradient-to-br from-slate-900 via-slate-800/95 to-emerald-950/50 border border-amber-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-5">
       {/* Top Row: Admin Badge + Clear Demo Data Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-700/70">
         <div className="flex items-center gap-2.5">
@@ -103,6 +137,66 @@ export const AdminDashboardBar: React.FC<AdminDashboardBarProps> = ({
           <span>تصفير / Clear All Demo Data</span>
         </button>
       </div>
+
+      {/* Tournament Name & Season Editor (Admin Only) */}
+      <form
+        onSubmit={handleSaveTournamentSettings}
+        className="space-y-2.5 pb-4 border-b border-slate-700/70"
+      >
+        <label className="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-400">
+          <Trophy className="w-4 h-4" />
+          <span>اسم البطولة / Tournament Name</span>
+        </label>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          <div className="md:col-span-6">
+            <input
+              type="text"
+              value={tournamentName}
+              onChange={(e) => setTournamentName(e.target.value)}
+              placeholder="بطولة كأس النخبة الرياضية"
+              className="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-4 py-3 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-400"
+              required
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <input
+              type="text"
+              value={season}
+              onChange={(e) => setSeason(e.target.value)}
+              placeholder="2025 / 2026"
+              dir="ltr"
+              className="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 text-xs sm:text-sm font-mono text-center focus:outline-none focus:border-amber-400"
+              required
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <button
+              type="submit"
+              disabled={isSavingSettings}
+              className={`w-full cursor-pointer px-4 py-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 ${
+                savedSettingsBadge
+                  ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
+              }`}
+            >
+              {savedSettingsBadge ? (
+                <>
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>تم الحفظ ✅ Saved</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>حفظ اسم البطولة / Save Tournament Name</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </form>
 
       {/* Viewer Link Section */}
       <div className="space-y-2">
