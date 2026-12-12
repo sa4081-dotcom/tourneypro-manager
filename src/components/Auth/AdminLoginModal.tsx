@@ -12,43 +12,8 @@ interface AdminLoginPageProps {
   season: string;
 }
 
-const FIXED_ADMIN_EMAIL = 'sa4081@gmail.com';
-const FIXED_ADMIN_PASS_HASH = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'; // sha256('admin123')
-const STORAGE_CREDS_KEY = 'tm_admin_credentials';
-
-async function sha256Hex(value: string): Promise<string> {
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const data = new TextEncoder().encode(value);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `fallback_${(hash >>> 0).toString(16)}`;
-}
-
-interface StoredAdminCreds {
-  email: string;
-  passHash: string;
-}
-
-function getStoredAdminCreds(): StoredAdminCreds | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_CREDS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.email === 'string' && typeof parsed.passHash === 'string') {
-      return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
+const FIXED_ADMIN_EMAIL = 'admin@elite-cup.com';
+const FIXED_ADMIN_PASSWORD = 'Admin2026';
 
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   onLoginSuccess,
@@ -58,44 +23,16 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setError('');
 
-    try {
-      const normalizedEmail = email.trim().toLowerCase();
-      if (normalizedEmail !== FIXED_ADMIN_EMAIL) {
-        setError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-        return;
-      }
-
-      const inputHash = await sha256Hex(password);
-      const customCreds = getStoredAdminCreds();
-
-      if (customCreds && customCreds.email.toLowerCase() === FIXED_ADMIN_EMAIL) {
-        if (inputHash === customCreds.passHash) {
-          onLoginSuccess();
-        } else {
-          setError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-        }
-      } else {
-        const defaultMatch =
-          inputHash === FIXED_ADMIN_PASS_HASH ||
-          (typeof crypto === 'undefined' || !crypto.subtle ? password === 'admin123' : false);
-
-        if (defaultMatch) {
-          onLoginSuccess();
-        } else {
-          setError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-        }
-      }
-    } catch {
-      setError('حدث خطأ أثناء التحقق من البيانات.');
-    } finally {
-      setIsLoading(false);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail === FIXED_ADMIN_EMAIL && password === FIXED_ADMIN_PASSWORD) {
+      onLoginSuccess();
+    } else {
+      setError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
     }
   };
 
@@ -180,11 +117,10 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             <div className="pt-3 border-t border-slate-800">
               <button
                 type="submit"
-                disabled={isLoading}
-                className="w-full cursor-pointer px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 active:scale-95 transition-all disabled:opacity-50"
+                className="w-full cursor-pointer px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" />
-                <span>{isLoading ? 'جاري التحقق...' : 'دخول لوحة المشرف'}</span>
+                <span>دخول لوحة المشرف</span>
               </button>
             </div>
           </form>
