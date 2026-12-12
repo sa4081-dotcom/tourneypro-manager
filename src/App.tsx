@@ -36,10 +36,11 @@ export default function App() {
   });
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Authentication & Role State
+  // Authentication & Role State (supports ?role=viewer and #/viewer hash routes)
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('role') === 'viewer') {
+    const hash = window.location.hash.toLowerCase();
+    if (params.get('role') === 'viewer' || hash.includes('viewer')) {
       return false;
     }
     return sessionStorage.getItem('tm_is_admin') === 'true';
@@ -109,13 +110,23 @@ export default function App() {
     showToast('تم تسجيل خروج المشرف. أنت الآن في وضع المشاهد.');
   };
 
-  // Copy Viewer Link
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash.toLowerCase().includes('viewer')) {
+        setIsAdmin(false);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Copy Viewer Link (hash-based for static GitHub Pages)
   const handleCopyViewerLink = () => {
-    const viewerUrl = `${window.location.origin}${window.location.pathname}?role=viewer`;
+    const viewerUrl = `${window.location.origin}${window.location.pathname}#/viewer`;
     navigator.clipboard.writeText(viewerUrl).then(() => {
       showToast('تم نسخ رابط المشاهدين بنجاح! شاركه مع المشاهدين.');
     }).catch(() => {
-      prompt('رابط المشاهدين:', viewerUrl);
+      showToast(`رابط المشاهدين: ${viewerUrl}`);
     });
   };
 

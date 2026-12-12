@@ -7,12 +7,18 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: './',
+    build: {
+      rollupOptions: {
+        input: {
+          index: path.resolve(__dirname, 'app.html'),
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets into dist/ and syncs final built index.html + assets/ to root
+      // so GitHub Pages (Branch: main, Folder: / root) works directly without Actions.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -25,6 +31,23 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+
+          const distAppHtml = path.resolve(distDir, 'app.html');
+          const distIndexHtml = path.resolve(distDir, 'index.html');
+          if (fs.existsSync(distAppHtml)) {
+            fs.renameSync(distAppHtml, distIndexHtml);
+          }
+
+          // Sync built index.html and assets/ to repository root for zero-build GitHub Pages
+          if (fs.existsSync(distIndexHtml)) {
+            fs.copyFileSync(distIndexHtml, path.resolve(__dirname, 'index.html'));
+          }
+          const builtAssets = path.resolve(distDir, 'assets');
+          const rootAssets = path.resolve(__dirname, 'assets');
+          if (fs.existsSync(builtAssets)) {
+            fs.rmSync(rootAssets, {recursive: true, force: true});
+            fs.cpSync(builtAssets, rootAssets, {recursive: true, force: true});
           }
         },
       },
