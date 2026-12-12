@@ -139,7 +139,14 @@ export const StandingsAndScorers: React.FC<StandingsAndScorersProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 bg-slate-950/40">
-                {standings.map((team, idx) => {
+                {standings.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="py-10 px-4 text-center text-slate-400 text-sm">
+                      لا توجد فرق مسجلة في جدول الترتيب حالياً.
+                    </td>
+                  </tr>
+                ) : (
+                  standings.map((team, idx) => {
                   const isTopRank = idx < 2;
                   const gd = team.goalDifference;
 
@@ -224,7 +231,7 @@ export const StandingsAndScorers: React.FC<StandingsAndScorersProps> = ({
                       </td>
                     </tr>
                   );
-                })}
+                }))}
               </tbody>
             </table>
           </div>

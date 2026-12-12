@@ -231,12 +231,16 @@ export async function getStoredTeams(): Promise<Team[]> {
         if (result && result.length > 0) {
           resolve(result);
         } else {
+          if (localStorage.getItem('tm_cleared_demo') === 'true') {
+            resolve([]);
+            return;
+          }
           // Fallback to localStorage or default
           const local = localStorage.getItem(LOCAL_TEAMS_KEY);
           if (local) {
             try {
               const parsed = JSON.parse(local);
-              if (Array.isArray(parsed) && parsed.length > 0) {
+              if (Array.isArray(parsed)) {
                 saveTeamsToDB(parsed);
                 resolve(parsed);
                 return;
@@ -251,11 +255,14 @@ export async function getStoredTeams(): Promise<Team[]> {
         }
       };
       request.onerror = () => {
-        resolve(DEFAULT_TEAMS);
+        resolve(localStorage.getItem('tm_cleared_demo') === 'true' ? [] : DEFAULT_TEAMS);
       };
     });
   } catch (err) {
     console.warn('IDB getStoredTeams error, using fallback:', err);
+    if (localStorage.getItem('tm_cleared_demo') === 'true') {
+      return [];
+    }
     const local = localStorage.getItem(LOCAL_TEAMS_KEY);
     if (local) {
       try {
@@ -270,6 +277,9 @@ export async function getStoredTeams(): Promise<Team[]> {
 
 export async function saveTeamsToDB(teams: Team[]): Promise<void> {
   try {
+    if (teams.length > 0) {
+      localStorage.removeItem('tm_cleared_demo');
+    }
     // Save to localStorage as backup
     localStorage.setItem(LOCAL_TEAMS_KEY, JSON.stringify(teams));
 
@@ -302,11 +312,15 @@ export async function getStoredMatches(): Promise<Match[]> {
         if (result && result.length > 0) {
           resolve(result);
         } else {
+          if (localStorage.getItem('tm_cleared_demo') === 'true') {
+            resolve([]);
+            return;
+          }
           const local = localStorage.getItem(LOCAL_MATCHES_KEY);
           if (local) {
             try {
               const parsed = JSON.parse(local);
-              if (Array.isArray(parsed) && parsed.length > 0) {
+              if (Array.isArray(parsed)) {
                 saveMatchesToDB(parsed);
                 resolve(parsed);
                 return;
@@ -320,11 +334,14 @@ export async function getStoredMatches(): Promise<Match[]> {
         }
       };
       request.onerror = () => {
-        resolve(DEFAULT_MATCHES);
+        resolve(localStorage.getItem('tm_cleared_demo') === 'true' ? [] : DEFAULT_MATCHES);
       };
     });
   } catch (err) {
     console.warn('IDB getStoredMatches error, using fallback:', err);
+    if (localStorage.getItem('tm_cleared_demo') === 'true') {
+      return [];
+    }
     const local = localStorage.getItem(LOCAL_MATCHES_KEY);
     if (local) {
       try {
@@ -339,6 +356,9 @@ export async function getStoredMatches(): Promise<Match[]> {
 
 export async function saveMatchesToDB(matches: Match[]): Promise<void> {
   try {
+    if (matches.length > 0) {
+      localStorage.removeItem('tm_cleared_demo');
+    }
     localStorage.setItem(LOCAL_MATCHES_KEY, JSON.stringify(matches));
     const db = await openDB();
     const tx = db.transaction(MATCHES_STORE, 'readwrite');
@@ -463,3 +483,36 @@ export async function deleteVideoBlob(blobId: string): Promise<void> {
     console.error('Error deleting video blob:', err);
   }
 }
+
+/**
+ * Clear all demo / tournament data completely (Admin only)
+ */
+export async function clearAllTournamentData(): Promise<void> {
+  localStorage.setItem('tm_cleared_demo', 'true');
+  localStorage.setItem(LOCAL_TEAMS_KEY, '[]');
+  localStorage.setItem(LOCAL_MATCHES_KEY, '[]');
+
+  for (const url of objectUrlCache.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore
+    }
+  }
+  objectUrlCache.clear();
+
+  try {
+    const db = await openDB();
+    const tx = db.transaction([TEAMS_STORE, MATCHES_STORE, VIDEOS_STORE], 'readwrite');
+    tx.objectStore(TEAMS_STORE).clear();
+    tx.objectStore(MATCHES_STORE).clear();
+    tx.objectStore(VIDEOS_STORE).clear();
+    return new Promise((resolve) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (err) {
+    console.error('Error clearing tournament data:', err);
+  }
+}
+

@@ -283,7 +283,9 @@ export const MatchSchedule: React.FC<MatchScheduleProps> = ({
           <Calendar className="w-12 h-12 text-slate-500 mx-auto opacity-50" />
           <h3 className="text-lg font-bold text-white">لا توجد مباريات في هذا التصنيف</h3>
           <p className="text-slate-400 text-xs sm:text-sm max-w-md mx-auto">
-            يمكنك جدولة مباراة جديدة يدوياً أو استيراد جدول كامل بضغطة زر عبر خيار "استيراد جدول كامل".
+            {isAdmin
+              ? 'يمكنك جدولة مباراة جديدة يدوياً أو استيراد جدول كامل بضغطة زر عبر خيار "استيراد جدول كامل".'
+              : 'لا توجد مباريات مجدولة في هذا التصنيف حالياً.'}
           </p>
         </div>
       ) : (
@@ -523,14 +525,16 @@ export const MatchSchedule: React.FC<MatchScheduleProps> = ({
                       </button>
                     )}
 
-                    {/* Stream Clipper Studio Button */}
-                    <button
-                      onClick={() => onOpenStreamClipper(match)}
-                      className="cursor-pointer px-3 py-2 rounded-xl text-xs font-bold bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30 inline-flex items-center gap-1.5 transition-all"
-                    >
-                      <Scissors className="w-3.5 h-3.5" />
-                      <span>استوديو اللقطات والقص</span>
-                    </button>
+                    {/* Stream Clipper Studio Button (Admin only) */}
+                    {isAdmin && (
+                      <button
+                        onClick={() => onOpenStreamClipper(match)}
+                        className="cursor-pointer px-3 py-2 rounded-xl text-xs font-bold bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30 inline-flex items-center gap-1.5 transition-all"
+                      >
+                        <Scissors className="w-3.5 h-3.5" />
+                        <span>استوديو اللقطات والقص</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Right: Enter Result & Edit Goals Button */}

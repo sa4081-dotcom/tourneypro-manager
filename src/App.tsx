@@ -4,15 +4,16 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { Match, Team, TournamentSettings } from './types/tournament';
-import { 
-  getStoredMatches, 
-  getStoredSettings, 
-  getStoredTeams, 
-  saveMatchesToDB, 
-  saveSettings, 
-  saveTeamsToDB 
+import {
+  clearAllTournamentData,
+  getStoredMatches,
+  getStoredSettings,
+  getStoredTeams,
+  saveMatchesToDB,
+  saveTeamsToDB,
 } from './utils/storage';
 import { Navbar, ActiveTab } from './components/Navigation/Navbar';
 import { StandingsAndScorers } from './components/Standings/StandingsAndScorers';
@@ -23,37 +24,69 @@ import { MatchResultModal } from './components/Matches/MatchResultModal';
 import { StreamClipperModal } from './components/LiveStream/StreamClipperModal';
 import { VideoPlayerModal } from './components/Videos/VideoPlayerModal';
 import { ScheduleImportModal } from './components/Import/ScheduleImportModal';
-import { AdminLoginModal } from './components/Auth/AdminLoginModal';
+import { AdminLoginPage } from './components/Auth/AdminLoginModal';
+import { AdminDashboardBar } from './components/Admin/AdminDashboardBar';
 
-export default function App() {
+function readUrlFlags() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.toLowerCase();
+  const hasViewerQuery =
+    searchParams.get('view') === '1' ||
+    searchParams.get('role') === 'viewer' ||
+    hash.includes('view=1');
+  const hasAdminQuery = searchParams.get('admin') === '1';
+  const isViewerHash = hash === '#/view' || hash.startsWith('#/view?') || hash.startsWith('#/view/') || hash.startsWith('#/viewer');
+  const isAdminHash = hash === '#/admin' || hash.startsWith('#/admin?') || hash.startsWith('#/admin/');
+
+  return { hasViewerQuery, hasAdminQuery, isViewerHash, isAdminHash };
+}
+
+interface TournamentAppState {
+  teams: Team[];
+  setTeams: React.Dispatch<React.SetStateAction<Team[]>>;
+  matches: Match[];
+  setMatches: React.Dispatch<React.SetStateAction<Match[]>>;
+  settings: TournamentSettings;
+  isLoaded: boolean;
+  isAdmin: boolean;
+  onLoginSuccess: () => void;
+  onLogout: () => void;
+}
+
+const DeveloperFooter: React.FC = () => (
+  <footer className="mt-auto py-6 px-4 text-center text-xs text-slate-500 border-t border-slate-800/60">
+    <div className="space-y-0.5 leading-relaxed">
+      <p>تطوير: سليمان المحمودي</p>
+      <p>Developed by: Suleiman Al-Mahmoudi</p>
+      <p dir="ltr" className="text-slate-400">sa4081@gmail.com</p>
+    </div>
+  </footer>
+);
+
+interface TournamentShellProps {
+  mode: 'viewer' | 'admin';
+  state: TournamentAppState;
+}
+
+const TournamentShell: React.FC<TournamentShellProps> = ({ mode, state }) => {
+  const {
+    teams,
+    setTeams,
+    matches,
+    setMatches,
+    settings,
+    isAdmin,
+    onLogout,
+  } = state;
+
+  // Strictly enforce viewer mode whenever route mode is 'viewer'
+  const effectiveIsAdmin = mode === 'admin' && isAdmin;
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('standings');
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [settings, setSettings] = useState<TournamentSettings>({
-    name: 'بطولة كأس النخبة الرياضية',
-    season: '2025 / 2026',
-    stadiumDefault: 'الملعب الرئيسي',
-  });
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  // Authentication & Role State (supports ?role=viewer and #/viewer hash routes)
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
-    const params = new URLSearchParams(window.location.search);
-    const hash = window.location.hash.toLowerCase();
-    if (params.get('role') === 'viewer' || hash.includes('viewer')) {
-      return false;
-    }
-    return sessionStorage.getItem('tm_is_admin') === 'true';
-  });
-
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-
-  // Active Modals State
   const [resultModalMatch, setResultModalMatch] = useState<Match | null>(null);
   const [streamClipperMatch, setStreamClipperMatch] = useState<Match | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  // Video Player Modal State
   const [playerModal, setPlayerModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -65,7 +98,6 @@ export default function App() {
     title: '',
   });
 
-  // Success Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -75,73 +107,23 @@ export default function App() {
     }, 4000);
   };
 
-  // Load initial data from persistent IndexedDB / localStorage
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [loadedTeams, loadedMatches, loadedSettings] = await Promise.all([
-          getStoredTeams(),
-          getStoredMatches(),
-          getStoredSettings(),
-        ]);
-        setTeams(loadedTeams);
-        setMatches(loadedMatches);
-        if (loadedSettings) setSettings(loadedSettings);
-      } catch (err) {
-        console.error('Failed to load initial tournament data:', err);
-      } finally {
-        setIsLoaded(true);
-      }
-    }
-    loadData();
-  }, []);
-
-  // Admin login success
-  const handleAdminLoginSuccess = () => {
-    setIsAdmin(true);
-    sessionStorage.setItem('tm_is_admin', 'true');
-    showToast('تم تسجيل دخول المشرف بنجاح! وضع المشرف مفعل.');
+  // Clear all demo/tournament data (Admin only)
+  const handleClearAllData = async () => {
+    if (!effectiveIsAdmin) return;
+    await clearAllTournamentData();
+    setTeams([]);
+    setMatches([]);
+    showToast('تم تصفير وحذف جميع البيانات التجريبية بنجاح!');
   };
 
-  // Admin logout
-  const handleAdminLogout = () => {
-    setIsAdmin(false);
-    sessionStorage.removeItem('tm_is_admin');
-    showToast('تم تسجيل خروج المشرف. أنت الآن في وضع المشاهد.');
-  };
-
-  useEffect(() => {
-    const onHashChange = () => {
-      if (window.location.hash.toLowerCase().includes('viewer')) {
-        setIsAdmin(false);
-      }
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  // Copy Viewer Link (hash-based for static GitHub Pages)
-  const handleCopyViewerLink = () => {
-    const viewerUrl = `${window.location.origin}${window.location.pathname}#/viewer`;
-    navigator.clipboard.writeText(viewerUrl).then(() => {
-      showToast('تم نسخ رابط المشاهدين بنجاح! شاركه مع المشاهدين.');
-    }).catch(() => {
-      showToast(`رابط المشاهدين: ${viewerUrl}`);
-    });
-  };
-
-  // 1. Teams Management Handlers (Admin Protected)
+  // Teams Handlers (Admin Protected)
   const handleAddTeam = async (newTeamData: Omit<Team, 'id' | 'createdAt'>) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const newTeam: Team = {
       ...newTeamData,
       id: `team_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       createdAt: new Date().toISOString(),
     };
-
     const updated = [...teams, newTeam];
     setTeams(updated);
     await saveTeamsToDB(updated);
@@ -149,10 +131,7 @@ export default function App() {
   };
 
   const handleUpdateTeam = async (id: string, updatedFields: Partial<Team>) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const updatedTeams = teams.map((t) => (t.id === id ? { ...t, ...updatedFields } : t));
     setTeams(updatedTeams);
     await saveTeamsToDB(updatedTeams);
@@ -180,10 +159,7 @@ export default function App() {
   };
 
   const handleDeleteTeam = async (id: string) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const teamToDelete = teams.find((t) => t.id === id);
     const updatedTeams = teams.filter((t) => t.id !== id);
     setTeams(updatedTeams);
@@ -191,19 +167,15 @@ export default function App() {
     showToast(`تم حذف فريق "${teamToDelete?.name || ''}" بنجاح.`);
   };
 
-  // 2. Matches Management Handlers (Admin Protected)
+  // Matches Handlers (Admin Protected)
   const handleAddMatch = async (newMatchData: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const newMatch: Match = {
       ...newMatchData,
       id: `match_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-
     const updated = [...matches, newMatch];
     setMatches(updated);
     await saveMatchesToDB(updated);
@@ -211,10 +183,7 @@ export default function App() {
   };
 
   const handleUpdateMatch = async (id: string, updatedFields: Partial<Match>) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const updated = matches.map((m) =>
       m.id === id ? { ...m, ...updatedFields, updatedAt: new Date().toISOString() } : m
     );
@@ -224,22 +193,15 @@ export default function App() {
   };
 
   const handleDeleteMatch = async (id: string) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const updated = matches.filter((m) => m.id !== id);
     setMatches(updated);
     await saveMatchesToDB(updated);
     showToast('تم حذف المباراة من الجدول بنجاح.');
   };
 
-  // 3. Save Match Result from modal (Admin Protected)
   const handleSaveMatchResult = async (updatedMatch: Match) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const updated = matches.map((m) => (m.id === updatedMatch.id ? updatedMatch : m));
     setMatches(updated);
     await saveMatchesToDB(updated);
@@ -261,12 +223,8 @@ export default function App() {
     showToast(`تم حفظ نتيجة وتفاصيل مباراة ${updatedMatch.team1Name} ضد ${updatedMatch.team2Name}!`);
   };
 
-  // 4. Save Stream Clips from StreamClipper modal (Admin Protected)
   const handleSaveStreamClipperMatch = async (updatedMatch: Match) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     const updated = matches.map((m) => (m.id === updatedMatch.id ? updatedMatch : m));
     setMatches(updated);
     await saveMatchesToDB(updated);
@@ -274,12 +232,8 @@ export default function App() {
     showToast('تم حفظ لقطات البث والملخص في المباراة.');
   };
 
-  // 5. Confirm Full Schedule Import (Admin Protected)
   const handleConfirmImport = async (newMatches: Match[], newlyCreatedTeams: Team[]) => {
-    if (!isAdmin) {
-      setIsLoginModalOpen(true);
-      return;
-    }
+    if (!effectiveIsAdmin) return;
     let mergedTeams = [...teams];
     if (newlyCreatedTeams.length > 0) {
       mergedTeams = [...teams, ...newlyCreatedTeams];
@@ -311,7 +265,6 @@ export default function App() {
     setActiveTab('matches');
   };
 
-  // Open Video Player (Accessible to Everyone)
   const handleOpenPlayer = (
     title: string,
     videoUrl?: string,
@@ -340,33 +293,18 @@ export default function App() {
     return acc + count;
   }, 0);
 
-  if (!isLoaded) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
-        <div className="w-14 h-14 border-4 border-emerald-500/20 border-t-emerald-400 rounded-full animate-spin mb-4" />
-        <h2 className="text-xl font-bold text-white font-display">بطولتي - نظام إدارة البطولات الرياضية</h2>
-        <p className="text-xs text-slate-400 mt-1">جاري تحميل بيانات البطولة وقواعد البيانات والملفات...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#081215] text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white pb-20 md:pb-12">
-      {/* Top Navigation */}
+    <div className="min-h-screen bg-[#081215] text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white pb-20 md:pb-8">
       <Navbar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenImport={() => {
-          if (!isAdmin) {
-            setIsLoginModalOpen(true);
-          } else {
+          if (effectiveIsAdmin) {
             setIsImportModalOpen(true);
           }
         }}
-        isAdmin={isAdmin}
-        onOpenLogin={() => setIsLoginModalOpen(true)}
-        onLogout={handleAdminLogout}
-        onCopyViewerLink={handleCopyViewerLink}
+        isAdmin={effectiveIsAdmin}
+        onLogout={onLogout}
         tournamentName={settings.name}
         season={settings.season}
         totalTeams={teams.length}
@@ -374,7 +312,6 @@ export default function App() {
         totalVideos={totalVideosCount}
       />
 
-      {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-18 right-4 left-4 sm:left-auto sm:right-6 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="bg-emerald-600 text-white font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-emerald-400 text-xs sm:text-sm">
@@ -384,8 +321,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {effectiveIsAdmin && <AdminDashboardBar onClearAllData={handleClearAllData} />}
+
         {activeTab === 'standings' && (
           <StandingsAndScorers teams={teams} matches={matches} />
         )}
@@ -394,27 +332,19 @@ export default function App() {
           <MatchSchedule
             matches={matches}
             teams={teams}
-            isAdmin={isAdmin}
+            isAdmin={effectiveIsAdmin}
             onAddMatch={handleAddMatch}
             onUpdateMatch={handleUpdateMatch}
             onDeleteMatch={handleDeleteMatch}
             onOpenResultModal={(m) => {
-              if (!isAdmin) {
-                setIsLoginModalOpen(true);
-              } else {
-                setResultModalMatch(m);
-              }
+              if (effectiveIsAdmin) setResultModalMatch(m);
             }}
             onOpenStreamClipper={(m) => {
-              setStreamClipperMatch(m);
+              if (effectiveIsAdmin) setStreamClipperMatch(m);
             }}
             onOpenPlayer={handleOpenPlayer}
             onOpenImportModal={() => {
-              if (!isAdmin) {
-                setIsLoginModalOpen(true);
-              } else {
-                setIsImportModalOpen(true);
-              }
+              if (effectiveIsAdmin) setIsImportModalOpen(true);
             }}
           />
         )}
@@ -423,7 +353,7 @@ export default function App() {
           <TeamsManagement
             teams={teams}
             matches={matches}
-            isAdmin={isAdmin}
+            isAdmin={effectiveIsAdmin}
             onAddTeam={handleAddTeam}
             onUpdateTeam={handleUpdateTeam}
             onDeleteTeam={handleDeleteTeam}
@@ -434,9 +364,10 @@ export default function App() {
           <VideosHub
             matches={matches}
             teams={teams}
+            isAdmin={effectiveIsAdmin}
             onOpenPlayer={handleOpenPlayer}
             onOpenMatchDetails={(m) => {
-              if (!isAdmin) {
+              if (!effectiveIsAdmin) {
                 handleOpenPlayer(
                   `ملخص مباراة ${m.team1Name} ضد ${m.team2Name}`,
                   m.summaryVideoUrl,
@@ -450,16 +381,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Modal: Admin Login */}
-      {isLoginModalOpen && (
-        <AdminLoginModal
-          onLoginSuccess={handleAdminLoginSuccess}
-          onClose={() => setIsLoginModalOpen(false)}
-        />
-      )}
+      <DeveloperFooter />
 
-      {/* Modal: Match Result & Goals Entry */}
-      {resultModalMatch && isAdmin && (
+      {resultModalMatch && effectiveIsAdmin && (
         <MatchResultModal
           match={resultModalMatch}
           teams={teams}
@@ -469,8 +393,7 @@ export default function App() {
         />
       )}
 
-      {/* Modal: Live Stream & Clip Studio */}
-      {streamClipperMatch && (
+      {streamClipperMatch && effectiveIsAdmin && (
         <StreamClipperModal
           match={streamClipperMatch}
           teams={teams}
@@ -479,7 +402,6 @@ export default function App() {
         />
       )}
 
-      {/* Modal: Video Player */}
       {playerModal.isOpen && (
         <VideoPlayerModal
           title={playerModal.title}
@@ -490,8 +412,7 @@ export default function App() {
         />
       )}
 
-      {/* Modal: Import Full Schedule */}
-      {isImportModalOpen && isAdmin && (
+      {isImportModalOpen && effectiveIsAdmin && (
         <ScheduleImportModal
           existingTeams={teams}
           onConfirmImport={handleConfirmImport}
@@ -499,5 +420,166 @@ export default function App() {
         />
       )}
     </div>
+  );
+};
+
+const AdminRouteView: React.FC<{ state: TournamentAppState }> = ({ state }) => {
+  if (!state.isAdmin) {
+    return (
+      <AdminLoginPage
+        onLoginSuccess={state.onLoginSuccess}
+        tournamentName={state.settings.name}
+        season={state.settings.season}
+      />
+    );
+  }
+  return <TournamentShell mode="admin" state={state} />;
+};
+
+const AppRouterContent: React.FC<{ state: TournamentAppState }> = ({ state }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [urlFlags, setUrlFlags] = useState(() => readUrlFlags());
+
+  useEffect(() => {
+    const onUrlChange = () => {
+      setUrlFlags(readUrlFlags());
+    };
+    window.addEventListener('hashchange', onUrlChange);
+    window.addEventListener('popstate', onUrlChange);
+    onUrlChange();
+    return () => {
+      window.removeEventListener('hashchange', onUrlChange);
+      window.removeEventListener('popstate', onUrlChange);
+    };
+  }, [location]);
+
+  // Force redirect empty hash '/' -> '#/view' (unless ?admin=1 emergency override)
+  useEffect(() => {
+    const { hasViewerQuery, hasAdminQuery, isViewerHash, isAdminHash } = urlFlags;
+
+    if (hasViewerQuery && !isViewerHash) {
+      navigate('/view', { replace: true });
+      return;
+    }
+
+    if (hasAdminQuery && !isViewerHash && !isAdminHash) {
+      navigate('/admin', { replace: true });
+      return;
+    }
+
+    if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#/') {
+      if (hasAdminQuery) {
+        navigate('/admin', { replace: true });
+      } else {
+        navigate('/view', { replace: true });
+      }
+    }
+  }, [urlFlags, navigate]);
+
+  if (!state.isLoaded) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
+        <div className="w-14 h-14 border-4 border-emerald-500/20 border-t-emerald-400 rounded-full animate-spin mb-4" />
+        <h2 className="text-xl font-bold text-white font-display">بطولتي - نظام إدارة البطولات الرياضية</h2>
+        <p className="text-xs text-slate-400 mt-1">جاري تحميل بيانات البطولة وقواعد البيانات والملفات...</p>
+      </div>
+    );
+  }
+
+  // Emergency override: ?admin=1 always opens Admin Login / Admin Dashboard even if hash is malformed
+  if (urlFlags.hasAdminQuery && !urlFlags.isViewerHash && !urlFlags.hasViewerQuery) {
+    return <AdminRouteView state={state} />;
+  }
+
+  // Viewer query override: ?view=1 forces Viewer Mode regardless of hash
+  if (urlFlags.hasViewerQuery) {
+    return <TournamentShell mode="viewer" state={state} />;
+  }
+
+  return (
+    <Routes>
+      <Route path="/view" element={<TournamentShell mode="viewer" state={state} />} />
+      <Route path="/viewer" element={<Navigate to="/view" replace />} />
+      <Route path="/admin" element={<AdminRouteView state={state} />} />
+      <Route
+        path="/"
+        element={<Navigate to={urlFlags.hasAdminQuery ? '/admin' : '/view'} replace />}
+      />
+      <Route
+        path="*"
+        element={<Navigate to={urlFlags.hasAdminQuery ? '/admin' : '/view'} replace />}
+      />
+    </Routes>
+  );
+};
+
+export default function App() {
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [settings, setSettings] = useState<TournamentSettings>({
+    name: 'بطولة كأس النخبة الرياضية',
+    season: '2025 / 2026',
+    stadiumDefault: 'الملعب الرئيسي',
+  });
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    return sessionStorage.getItem('tm_is_admin') === 'true';
+  });
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [loadedTeams, loadedMatches, loadedSettings] = await Promise.all([
+          getStoredTeams(),
+          getStoredMatches(),
+          getStoredSettings(),
+        ]);
+        setTeams(loadedTeams);
+        setMatches(loadedMatches);
+        if (loadedSettings) setSettings(loadedSettings);
+      } catch (err) {
+        console.error('Failed to load initial tournament data:', err);
+      } finally {
+        setIsLoaded(true);
+      }
+    }
+    loadData();
+  }, []);
+
+  const handleLoginSuccess = () => {
+    setIsAdmin(true);
+    sessionStorage.setItem('tm_is_admin', 'true');
+  };
+
+  const handleLogout = () => {
+    setIsAdmin(false);
+    sessionStorage.removeItem('tm_is_admin');
+    // Clear ?admin=1 if present and switch directly to #/view
+    if (window.location.search.includes('admin=1')) {
+      window.history.replaceState(null, '', `${window.location.pathname}#/view`);
+    } else {
+      window.location.hash = '#/view';
+    }
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  };
+
+  const appState: TournamentAppState = {
+    teams,
+    setTeams,
+    matches,
+    setMatches,
+    settings,
+    isLoaded,
+    isAdmin,
+    onLoginSuccess: handleLoginSuccess,
+    onLogout: handleLogout,
+  };
+
+  return (
+    <HashRouter>
+      <AppRouterContent state={appState} />
+    </HashRouter>
   );
 }

@@ -10,9 +10,7 @@ import {
   Shield, 
   Film, 
   Upload, 
-  Lock, 
   LogOut, 
-  Share2, 
   CheckCircle2 
 } from 'lucide-react';
 
@@ -23,9 +21,7 @@ interface NavbarProps {
   onSelectTab: (tab: ActiveTab) => void;
   onOpenImport: () => void;
   isAdmin: boolean;
-  onOpenLogin: () => void;
   onLogout: () => void;
-  onCopyViewerLink: () => void;
   tournamentName: string;
   season: string;
   totalTeams: number;
@@ -38,9 +34,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectTab,
   onOpenImport,
   isAdmin,
-  onOpenLogin,
   onLogout,
-  onCopyViewerLink,
   tournamentName,
   season,
   totalTeams,
@@ -58,7 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Trophy className="w-6 h-6 stroke-[2.2]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl sm:text-2xl font-black text-white font-display tracking-tight leading-none">
                   {tournamentName || 'بطولتي'}
                 </h1>
@@ -70,12 +64,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {isAdmin ? (
                   <span className="bg-amber-500/20 text-amber-300 text-[10px] font-black px-2.5 py-0.5 rounded-full border border-amber-500/40 flex items-center gap-1 shadow-sm">
                     <Shield className="w-3 h-3 text-amber-400" />
-                    <span>وضع المشرف (Admin)</span>
+                    <span>Admin Mode / وضع المشرف</span>
                   </span>
                 ) : (
                   <span className="bg-blue-500/20 text-blue-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-blue-500/30 flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3 text-blue-400" />
-                    <span>وضع المشاهد (Viewer)</span>
+                    <span>وضع المشاهد</span>
                   </span>
                 )}
               </div>
@@ -136,38 +130,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </nav>
 
-          {/* Right Action Buttons: Share Viewer Link & Admin Login/Logout */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onCopyViewerLink}
-              className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 text-xs border border-slate-700 transition-all"
-              title="نسخ رابط المشاهدين لمشاركته مع الآخرين بدون كلمة مرور"
-            >
-              <Share2 className="w-3.5 h-3.5 text-blue-400" />
-              <span className="hidden sm:inline">نسخ رابط المشاهدين</span>
-            </button>
-
-            {isAdmin ? (
-              <button
-                onClick={onLogout}
-                className="cursor-pointer bg-red-600/20 hover:bg-red-600/30 text-red-300 font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 text-xs border border-red-500/30 transition-all"
-                title="تسجيل خروج المشرف والتحويل لوضع المشاهد"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">خروج المشرف</span>
-              </button>
-            ) : (
-              <button
-                onClick={onOpenLogin}
-                className="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-md shadow-emerald-600/20 transition-all"
-                title="تسجيل دخول المشرف بالبريد وكلمة المرور"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>دخول المشرف</span>
-              </button>
-            )}
-
-            {isAdmin && (
+          {/* Right Action Buttons: Shown ONLY when logged in as Admin (NEVER rendered in Viewer mode) */}
+          {isAdmin && (
+            <div className="flex items-center gap-2">
               <button
                 onClick={onOpenImport}
                 className="cursor-pointer hidden lg:flex bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black px-4 py-2 rounded-xl items-center gap-2 text-xs shadow-md shadow-emerald-500/20 transition-all"
@@ -175,8 +140,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Upload className="w-4 h-4" />
                 <span>استيراد جدول</span>
               </button>
-            )}
-          </div>
+              <button
+                onClick={onLogout}
+                className="cursor-pointer bg-red-600/20 hover:bg-red-600/30 text-red-300 font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 text-xs border border-red-500/30 transition-all"
+                title="تسجيل خروج المشرف"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">خروج المشرف</span>
+              </button>
+            </div>
+          )}
         </div>
       </header>
 

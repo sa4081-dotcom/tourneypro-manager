@@ -204,15 +204,21 @@ export const TeamsManagement: React.FC<TeamsManagementProps> = ({
           <Shield className="w-12 h-12 text-slate-500 mx-auto mb-3 opacity-60" />
           <h3 className="text-lg font-bold text-white mb-1">لا توجد فرق مطابقة</h3>
           <p className="text-slate-400 text-sm mb-4">
-            {searchTerm ? 'لم نجد أي فريق بهذا الاسم، جرّب كلمة بحث أخرى.' : 'لم تقم بإضافة أي فريق بعد.'}
+            {searchTerm
+              ? 'لم نجد أي فريق بهذا الاسم، جرّب كلمة بحث أخرى.'
+              : isAdmin
+              ? 'لم تقم بإضافة أي فريق بعد.'
+              : 'لا توجد فرق مسجلة في البطولة حالياً.'}
           </p>
-          <button
-            onClick={handleOpenAdd}
-            className="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 text-sm transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>إضافة فريق الآن</span>
-          </button>
+          {isAdmin && (
+            <button
+              onClick={handleOpenAdd}
+              className="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 text-sm transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>إضافة فريق الآن</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

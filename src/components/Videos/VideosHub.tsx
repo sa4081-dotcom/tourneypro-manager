@@ -22,6 +22,7 @@ import {
 interface VideosHubProps {
   matches: Match[];
   teams: Team[];
+  isAdmin?: boolean;
   onOpenPlayer: (title: string, videoUrl?: string, videoBlobId?: string, subtitle?: string) => void;
   onOpenMatchDetails: (match: Match) => void;
 }
@@ -29,6 +30,7 @@ interface VideosHubProps {
 export const VideosHub: React.FC<VideosHubProps> = ({
   matches,
   teams,
+  isAdmin = false,
   onOpenPlayer,
   onOpenMatchDetails,
 }) => {
@@ -240,7 +242,9 @@ export const VideosHub: React.FC<VideosHubProps> = ({
           <Film className="w-12 h-12 text-slate-500 mx-auto opacity-60" />
           <h3 className="text-lg font-bold text-white">لا توجد مقاطع فيديو في هذا التصنيف</h3>
           <p className="text-slate-400 text-xs sm:text-sm max-w-md mx-auto">
-            يمكنك رفع فيديوهات ملخصات وأهداف المباريات مباشرة من هاتفك أو إضافة روابط عبر خيار "إدخال النتيجة والأهداف" في أي مباراة.
+            {isAdmin
+              ? 'يمكنك رفع فيديوهات ملخصات وأهداف المباريات مباشرة من هاتفك أو إضافة روابط عبر خيار "إدخال النتيجة والأهداف" في أي مباراة.'
+              : 'لا توجد مقاطع فيديو متاحة في هذا التصنيف حالياً.'}
           </p>
         </div>
       ) : (
